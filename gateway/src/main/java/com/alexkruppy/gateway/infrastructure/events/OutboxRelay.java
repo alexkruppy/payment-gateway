@@ -67,6 +67,8 @@ public class OutboxRelay {
     @Scheduled(fixedDelayString = "${gateway.outbox.poll-interval}")
     public void relay() {
         List<OutboxEventJpaEntity> batch = outboxRepository.findUnpublished(properties.outbox().batchSize());
+        log.info("Outbox relay poll: {} unpublished row(s): {}",
+                batch.size(), batch.stream().map(row -> row.getOutboxType() + "/" + row.getEventType() + "/" + row.getId()).toList());
         for (OutboxEventJpaEntity row : batch) {
             try {
                 dispatch(row);
@@ -177,7 +179,15 @@ public class OutboxRelay {
     }
 
     private void publishToKafka(OutboxEventJpaEntity row) {
-        kafkaTemplate.send(properties.topic(), row.getAggregateId().toString(), row.getPayload()).join();
+        String topic = properties.topic();
+        String key = row.getAggregateId().toString();
+        String payload = row.getPayload();
+        log.info("Publishing outbox row {} event={} to Kafka topic='{}' key={} payload={}",
+                row.getId(), row.getEventType(), topic, key, payload);
+        var result = kafkaTemplate.send(topic, key, payload).join();
+        log.info("Published outbox row {} to Kafka topic='{}' partition={} offset={}",
+                row.getId(), result.getRecordMetadata().topic(), result.getRecordMetadata().partition(),
+                result.getRecordMetadata().offset());
     }
 
     private void markPublished(OutboxEventJpaEntity row) {
