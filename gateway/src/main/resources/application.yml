@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: gateway
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/gateway}
+    username: ${SPRING_DATASOURCE_USERNAME:gateway}
+    password: ${SPRING_DATASOURCE_PASSWORD:gateway}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8080
+
+gateway:
+  topic: ${PAYMENT_EVENTS_TOPIC:payment-events}
+  outbox:
+    batch-size: 100
+    poll-interval: 1s
+    max-attempts: 3
+    backoff: 5s
+  psp-call:
+    timeout: 3s
+    retry-max-attempts: 3
+    retry-initial-backoff: 100ms
+  psps:
+    - id: mock-a
+      base-url: ${MOCK_PSP_A_URL:http://localhost:8081}
+      webhook-secret: ${MOCK_PSP_WEBHOOK_SECRET:mock-secret}
+      mock-behavior: SYNC_APPROVE
+    - id: mock-b
+      base-url: ${MOCK_PSP_B_URL:http://localhost:8081}
+      webhook-secret: ${MOCK_PSP_WEBHOOK_SECRET:mock-secret}
+      mock-behavior: FAIL
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+
+logging:
+  level:
+    com.alexkruppy.gateway: INFO
